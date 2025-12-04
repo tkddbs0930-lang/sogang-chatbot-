@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini 챗봇 (클라이언트 전용)</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; }
+        #chat-window { height: 400px; border: 1px solid #ccc; padding: 10px; overflow-y: scroll; margin-bottom: 10px; }
+        .message { margin-bottom: 10px; padding: 8px; border-radius: 5px; }
+        .user { text-align: right; background-color: #e0f7fa; }
+        .bot { text-align: left; background-color: #f1f8e9; }
+        #input-container { display: flex; }
+        #user-input { flex-grow: 1; padding: 10px; border: 1px solid #ccc; border-radius: 5px 0 0 5px; }
+        #send-button { padding: 10px 15px; background-color: #007bff; color: white; border: none; cursor: pointer; border-radius: 0 5px 5px 0; }
+        #send-button:disabled { background-color: #ccc; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+    <h2>Gemini 챗봇</h2>
+    <div id="chat-window">
+        <div class="message bot">안녕하세요! 무엇을 도와드릴까요?</div>
+    </div>
+    
+    <div id="input-container">
+        <input type="text" id="user-input" placeholder="메시지를 입력하세요...">
+        <button id="send-button">전송</button>
+    </div>
+
+    <script>
+        // 🚨🚨🚨 보안 경고: API 키가 노출됩니다! 🚨🚨🚨
+        const GEMINI_API_KEY = "AIzaSyBE1qcqryEBWCcHqwsBLfrLYhOYheYuYGM"; // ⭐ 키를 반드시 바꿔주세요
+        const MODEL_NAME = "gemini-2.5-flash"; // 사용할 모델 이름
+
+        const chatWindow = document.getElementById('chat-window');
+        const userInput = document.getElementById('user-input');
+        const sendButton = document.getElementById('send-button');
+
+        // 메시지를 채팅 창에 추가하는 함수
+        function displayMessage(text, sender) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message ' + sender;
+            messageDiv.textContent = text;
+            chatWindow.appendChild(messageDiv);
+            chatWindow.scrollTop = chatWindow.scrollHeight; // 스크롤을 맨 아래로 이동
+        }
+
+        // Gemini API 호출 함수
+        async function getGeminiResponse(prompt) {
+            // 버튼 비활성화 및 로딩 표시
+            sendButton.disabled = true;
+            userInput.disabled = true;
+            userInput.placeholder = "응답을 기다리는 중...";
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent`;
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-goog-api-key': GEMINI_API_KEY // ⚠️ API 키를 헤더에 직접 포함
+                    },
+                    body: JSON.stringify({
+                        contents: [{ role: "user", parts: [{ text: prompt }] }]
+                    })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(`API 오류: ${response.status} - ${errorData.error.message}`);
+                }
+
+                const data = await response.json();
+                
+                // 텍스트 응답 추출 및 반환
+                return data.candidates[0].content.parts[0].text;
+
+            } catch (error) {
+                console.error("API 호출 중 오류 발생:", error);
+                return "죄송합니다. API 호출 중 오류가 발생했습니다: " + error.message;
+            } finally {
+                // 버튼 다시 활성화
+                sendButton.disabled = false;
+                userInput.disabled = false;
+                userInput.placeholder = "메시지를 입력하세요...";
+                userInput.focus();
+            }
+        }
+
+        // 전송 버튼 클릭 및 Enter 키 처리
+        async function sendMessage() {
+            const prompt = userInput.value.trim();
+            if (!prompt) return;
+
+            // 1. 사용자 메시지 표시
+            displayMessage(prompt, 'user');
+            userInput.value = ''; // 입력창 비우기
+
+            // 2. Gemini API 호출
+            const botResponse = await getGeminiResponse(prompt);
+
+            // 3. 챗봇 응답 표시
+            displayMessage(botResponse, 'bot');
+        }
+
+        // 이벤트 리스너
+        sendButton.addEventListener('click', sendMessage);
+        userInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+    </script>
+</body>
+</html>
